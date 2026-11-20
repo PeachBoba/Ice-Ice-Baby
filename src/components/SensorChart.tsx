@@ -1,0 +1,476 @@
+import { useState } from "react";
+
+import {
+    View,
+    Text,
+    StyleSheet,
+    useWindowDimensions,
+} from "react-native";
+
+import Svg, {
+    Line,
+    Polyline,
+    Circle,
+    Text as SvgText,
+} from "react-native-svg";
+
+import { useSettings } from "../context/SettingsContext";
+
+import type { SensorReading } from "../data/mockReadings";
+
+import {
+    calculateStats,
+    type Metric,
+    type TimeRange,
+} from "../data/readingUtils";
+
+type ChartProps = {
+    title: string;
+    metric: Metric;
+    readings: SensorReading[];
+    graphReadings: SensorReading[];
+    range: TimeRange;
+    color: string;
+};
+export default function SensorChart({
+    title,
+    metric,
+    readings,
+    graphReadings,
+    range,
+    color,
+}: ChartProps) {
+
+    const { temperatureUnit } = useSettings();
+
+    const { width: screenWidth } =
+        useWindowDimensions();
+
+    const [selectedIndex, setSelectedIndex] =
+        useState<number | null>(null);
+
+    const chartWidth = Math.max(220, screenWidth - 82);
+    const chartHeight = 220;
+
+    const padding = {
+        left: 42,
+        right: 12,
+        top: 15,
+        bottom: 35,
+    };
+
+    const plotWidth =
+        chartWidth - padding.left - padding.right;
+
+    const plotHeight =
+        chartHeight - padding.top - padding.bottom;
+
+    const stats = calculateStats(readings, metric);
+
+    const unit =
+        metric === "temperature"
+            ? `°${temperatureUnit}`
+            : "%";
+
+    function convertValue(value: number) {
+
+        if (
+            metric === "temperature" &&
+            temperatureUnit === "F"
+        ) {
+            return value * 1.8 + 32;
+        }
+
+        return value;
+    }
+
+    function formatValue(value: number) {
+        return convertValue(value).toFixed(1) + unit;
+    }
+
+    if (!stats || graphReadings.length === 0) {
+        return (
+            <View style={styles.card}>
+                <Text style={styles.title}>{title}</Text>
+                <Text style={styles.emptyText}>
+                    No readings available
+                </Text>
+            </View>
+        );
+    }
+
+    const minValue = metric === "temperature"
+        ? Math.min(30, Math.floor(stats.low))
+        : 0;
+
+    const maxValue = metric === "temperature"
+        ? Math.max(40, Math.ceil(stats.high))
+        : Math.max(100, Math.ceil(stats.high));
+
+    const firstTime = graphReadings[0].timestamp;
+
+    const lastTime =
+        graphReadings[graphReadings.length - 1].timestamp;
+
+    function getX(index: number) {
+
+        if (firstTime === lastTime) {
+            return padding.left + plotWidth / 2;
+        }
+
+        return (
+            padding.left +
+            (
+                (graphReadings[index].timestamp - firstTime)
+                / (lastTime - firstTime)
+            ) * plotWidth
+        );
+    }
+
+    function getY(value: number) {
+
+        return (
+            padding.top +
+            plotHeight -
+            (
+                (value - minValue)
+                / (maxValue - minValue)
+            ) * plotHeight
+        );
+    }
+
+    const points = graphReadings.map(
+        (reading, index) =>
+            `${getX(index)},${getY(reading[metric])}`
+    ).join(" ");
+
+    const selectedReading =
+        selectedIndex !== null
+            ? graphReadings[selectedIndex]
+            : undefined;
+
+    function formatTimestamp(timestamp: number) {
+
+        const date = new Date(timestamp);
+
+        if (range === "Day") {
+            return date.toLocaleTimeString([], {
+                hour: "numeric",
+                minute: "2-digit",
+            });
+        }
+
+        if (range === "Year") {
+            return date.toLocaleDateString([], {
+                month: "short",
+            });
+        }
+
+        return date.toLocaleDateString([], {
+            month: "short",
+            day: "numeric",
+        });
+    }
+
+    const tickCount = Math.min(4, graphReadings.length);
+
+    const tickIndices = Array.from(
+        { length: tickCount },
+        (_, i) => tickCount === 1
+            ? 0
+            : Math.round(
+                i * (graphReadings.length - 1)
+                / (tickCount - 1)
+            )
+    );
+
+    return (
+        <View style={styles.card}>
+
+            <Text style={styles.title}>
+                {title}
+            </Text>
+
+            <Text style={styles.timestamp}>
+                {selectedReading
+                    ? `${formatTimestamp(
+                        selectedReading.timestamp
+                    )} · ${range === "Day" ? "Hourly" :
+                        range === "Year" ? "Monthly" :
+                        "Daily"} average`
+                    : "Average for selected period"}
+            </Text>
+
+            <Text style={[
+                styles.selectedValue,
+                { color }
+            ]}>
+                {formatValue(
+                    selectedReading
+                        ? selectedReading[metric]
+                        : stats.average
+                )}
+            </Text>
+
+            <Svg
+                width={chartWidth}
+                height={chartHeight}
+            >
+
+                {/* Horizontal grid lines */}
+
+                {[0, 1, 2, 3, 4].map((tick) => {
+
+                    const value =
+                        minValue +
+                        (maxValue - minValue) * tick / 4;
+
+                    const y = getY(value);
+
+                    return (
+                        <ReactGridLine
+                            key={tick}
+                            y={y}
+                            label={convertValue(value)
+                                .toFixed(0)}
+                            left={padding.left}
+                            right={chartWidth - padding.right}
+                        />
+                    );
+                })}
+
+                {/* Graph line: mock data only */}
+
+                <Polyline
+                    points={points}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth={2.5}
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                />
+
+                {/* Selected point indicator */}
+
+                {selectedReading &&
+                    selectedIndex !== null && (
+
+                    <Line
+                        x1={getX(selectedIndex)}
+                        x2={getX(selectedIndex)}
+                        y1={padding.top}
+                        y2={padding.top + plotHeight}
+                        stroke={color}
+                        strokeDasharray="4 4"
+                    />
+
+                )}
+
+                {/* Clickable data points */}
+
+                {graphReadings.map((reading, index) => (
+
+                    <Circle
+                        key={reading.timestamp}
+                        cx={getX(index)}
+                        cy={getY(reading[metric])}
+                        r={selectedIndex === index ? 6 : 3}
+                        fill={color}
+                    />
+
+                ))}
+
+                {/* Invisible, larger touch targets */}
+
+                {graphReadings.map((reading, index) => (
+
+                    <Circle
+                        key={`touch-${reading.timestamp}`}
+                        cx={getX(index)}
+                        cy={getY(reading[metric])}
+                        r={12}
+                        fill="transparent"
+                        onPress={() =>
+                            setSelectedIndex(index)
+                        }
+                    />
+
+                ))}
+
+                {/* X-axis labels */}
+
+                {tickIndices.map((index, i) => (
+
+                    <SvgText
+                        key={index}
+                        x={getX(index)}
+                        y={chartHeight - 10}
+                        fontSize={10}
+                        fill="#64748B"
+                        textAnchor={
+                            i === 0 ? "start" :
+                            i === tickIndices.length - 1
+                                ? "end" : "middle"
+                        }
+                    >
+                        {formatTimestamp(
+                            graphReadings[index].timestamp
+                        )}
+                    </SvgText>
+
+                ))}
+
+            </Svg>
+
+            {/* Summary statistics */}
+
+            <View style={styles.statsContainer}>
+
+                <StatItem
+                    label="High"
+                    value={formatValue(stats.high)}
+                    color={color}
+                />
+
+                <StatItem
+                    label="Average"
+                    value={formatValue(stats.average)}
+                    color={color}
+                />
+
+                <StatItem
+                    label="Low"
+                    value={formatValue(stats.low)}
+                    color={color}
+                />
+
+            </View>
+
+        </View>
+    );
+}
+function ReactGridLine({
+    y,
+    label,
+    left,
+    right,
+}: {
+    y: number;
+    label: string;
+    left: number;
+    right: number;
+}) {
+
+    return (
+        <>
+            <Line
+                x1={left}
+                x2={right}
+                y1={y}
+                y2={y}
+                stroke="#E2E8EB"
+                strokeDasharray="4 4"
+            />
+
+            <SvgText
+                x={left - 8}
+                y={y + 4}
+                fontSize={10}
+                fill="#64748B"
+                textAnchor="end"
+            >
+                {label}
+            </SvgText>
+        </>
+    );
+}
+
+
+function StatItem({
+    label,
+    value,
+    color,
+}: {
+    label: string;
+    value: string;
+    color: string;
+}) {
+
+    return (
+        <View style={styles.statItem}>
+
+            <Text style={styles.statLabel}>
+                {label}
+            </Text>
+
+            <Text style={[
+                styles.statValue,
+                { color }
+            ]}>
+                {value}
+            </Text>
+
+        </View>
+    );
+}
+const styles = StyleSheet.create({
+
+    card: {
+        backgroundColor: "#FFFFFF",
+        borderRadius: 16,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: "#E2E8EB",
+        marginBottom: 20,
+    },
+
+    title: {
+        fontSize: 20,
+        fontWeight: "600",
+        color: "#263A40",
+        marginBottom: 12,
+    },
+
+    timestamp: {
+        fontSize: 13,
+        color: "#64748B",
+    },
+
+    selectedValue: {
+        fontSize: 32,
+        fontWeight: "600",
+        marginTop: 4,
+        marginBottom: 16,
+    },
+
+    statsContainer: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        borderTopWidth: 1,
+        borderTopColor: "#E2E8EB",
+        paddingTop: 16,
+    },
+
+    statItem: {
+        flex: 1,
+        alignItems: "center",
+        gap: 6,
+    },
+
+    statLabel: {
+        fontSize: 13,
+        color: "#64748B",
+    },
+
+    statValue: {
+        fontSize: 18,
+        fontWeight: "600",
+    },
+
+    emptyText: {
+        textAlign: "center",
+        color: "#64748B",
+        paddingVertical: 60,
+    },
+
+});

@@ -8,7 +8,8 @@
     "scheme": "iceicebaby",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.r3mnant.ice-ice-baby"
     },
     "android": {
       "adaptiveIcon": {
@@ -32,11 +33,26 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      "expo-image",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "ebbb024a-a809-482d-bfd2-6d18444f747e"
+      }
+    },
+    "owner": "r3mnants"
   }
 }
