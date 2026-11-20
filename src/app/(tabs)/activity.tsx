@@ -26,6 +26,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
 const ranges: TimeRange[] = [
+    "Hour",
     "Day",
     "Week",
     "Month",
@@ -51,6 +52,7 @@ export default function ActivityPage() {
     );
 
     const periodLabels = {
+        Hour: "Last 60 minutes",
         Day: "Today",
         Week: "Last 7 days",
         Month: "This month",
@@ -179,7 +181,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     },
-    
+
     title: {
         fontSize: 32,
         fontWeight: "700",
@@ -208,7 +210,7 @@ const styles = StyleSheet.create({
     },
 
     rangeText: {
-        fontSize: 14,
+        fontSize: 13,
         fontWeight: "500",
         color: "#64748B",
     },

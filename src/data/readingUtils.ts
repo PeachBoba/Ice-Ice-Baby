@@ -1,7 +1,7 @@
 import type { SensorReading } from "./mockReadings";
 
 export type TimeRange =
-    "Day" | "Week" | "Month" | "Year";
+    "Hour" | "Day" | "Week" | "Month" | "Year";
 
 export type Metric =
     "temperature" | "humidity";
@@ -15,6 +15,10 @@ export function filterReadings(
     const start = new Date(now);
 
     switch (range) {
+
+        case "Hour":
+            start.setTime(now.getTime() - 60 * 60 * 1000);
+            break;
 
         case "Day":
             start.setHours(0, 0, 0, 0);
@@ -51,27 +55,45 @@ export function calculateStats(
         return null;
     }
 
-    const values = readings.map(
-        reading => reading[metric]
-    );
+    let highReading = readings[0];
+    let lowReading = readings[0];
 
-    const high = Math.max(...values);
-    const low = Math.min(...values);
+    let sum = 0;
 
-    const average =
-        values.reduce((sum, value) => sum + value, 0)
-        / values.length;
+    for (const reading of readings) {
+
+        if (reading[metric] > highReading[metric]) {
+            highReading = reading;
+        }
+
+        if (reading[metric] < lowReading[metric]) {
+            lowReading = reading;
+        }
+
+        sum += reading[metric];
+    }
 
     return {
-        high,
-        average,
-        low,
+        high: highReading[metric],
+        highTimestamp: highReading.timestamp,
+
+        average: sum / readings.length,
+
+        low: lowReading[metric],
+        lowTimestamp: lowReading.timestamp,
     };
 }
 export function aggregateReadings(
     readings: SensorReading[],
     range: TimeRange
 ): SensorReading[] {
+
+    // Hour view displays individual readings
+    if (range === "Hour") {
+        return [...readings].sort(
+            (a, b) => a.timestamp - b.timestamp
+        );
+    }
 
     const groups = new Map<number, SensorReading[]>();
 
@@ -82,7 +104,11 @@ export function aggregateReadings(
         switch (range) {
 
             case "Day":
-                date.setMinutes(0, 0, 0);
+                date.setMinutes(
+                    Math.floor(date.getMinutes() / 15) * 15,
+                    0,
+                    0
+                );
                 break;
 
             case "Week":

@@ -11,6 +11,7 @@ import Svg, {
     Line,
     Polyline,
     Circle,
+    Rect,
     Text as SvgText,
 } from "react-native-svg";
 
@@ -113,11 +114,25 @@ export default function SensorChart({
         graphReadings[graphReadings.length - 1].timestamp;
 
     function getX(index: number) {
+        function selectNearestPoint(touchX: number) {
+            let closestIndex = 0;
+            let closestDistance = Infinity;
+
+            for (let i = 0; i < graphReadings.length; i++) {
+                const distance =
+                    Math.abs(getX(i) - touchX);
+                if (distance < closestDistance) {
+                    closestDistance = distance;
+                    closestIndex = i;
+                }
+            }
+
+            setSelectedIndex(closestIndex);
+        }
 
         if (firstTime === lastTime) {
             return padding.left + plotWidth / 2;
         }
-
         return (
             padding.left +
             (
@@ -126,7 +141,24 @@ export default function SensorChart({
             ) * plotWidth
         );
     }
+    function selectNearestPoint(touchX: number) {
 
+        let closestIndex = 0;
+        let closestDistance = Infinity;
+
+        for (let i = 0; i < graphReadings.length; i++) {
+
+            const distance =
+                Math.abs(getX(i) - touchX);
+
+            if (distance < closestDistance) {
+                closestDistance = distance;
+                closestIndex = i;
+            }
+        }
+
+        setSelectedIndex(closestIndex);
+    }
     function getY(value: number) {
 
         return (
@@ -153,7 +185,7 @@ export default function SensorChart({
 
         const date = new Date(timestamp);
 
-        if (range === "Day") {
+        if (range === "Hour" || range === "Day") {
             return date.toLocaleTimeString([], {
                 hour: "numeric",
                 minute: "2-digit",
@@ -169,6 +201,25 @@ export default function SensorChart({
         return date.toLocaleDateString([], {
             month: "short",
             day: "numeric",
+        });
+    }
+    function formatPeakTimestamp(timestamp: number) {
+
+        const date = new Date(timestamp);
+
+        if (range === "Hour" || range === "Day") {
+
+            return date.toLocaleTimeString([], {
+                hour: "numeric",
+                minute: "2-digit",
+            });
+        }
+
+        return date.toLocaleString([], {
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
         });
     }
 
@@ -195,9 +246,15 @@ export default function SensorChart({
                 {selectedReading
                     ? `${formatTimestamp(
                         selectedReading.timestamp
-                    )} · ${range === "Day" ? "Hourly" :
-                        range === "Year" ? "Monthly" :
-                        "Daily"} average`
+                    )} · ${
+                        range === "Hour"
+                            ? "Recorded reading"
+                            : range === "Day"
+                            ? "15-minute average"
+                            : range === "Year"
+                            ? "Monthly average"
+                            : "Daily average"
+                    }`
                     : "Average for selected period"}
             </Text>
 
@@ -282,20 +339,20 @@ export default function SensorChart({
 
                 {/* Invisible, larger touch targets */}
 
-                {graphReadings.map((reading, index) => (
+                {/* Graph touch area */}
 
-                    <Circle
-                        key={`touch-${reading.timestamp}`}
-                        cx={getX(index)}
-                        cy={getY(reading[metric])}
-                        r={12}
-                        fill="transparent"
-                        onPress={() =>
-                            setSelectedIndex(index)
-                        }
-                    />
-
-                ))}
+                <Rect
+                    x={padding.left}
+                    y={padding.top}
+                    width={plotWidth}
+                    height={plotHeight}
+                    fill="transparent"
+                    onPress={(event) => {
+                        selectNearestPoint(
+                            event.nativeEvent.locationX
+                        );
+                    }}
+                />
 
                 {/* X-axis labels */}
 
@@ -330,6 +387,9 @@ export default function SensorChart({
                     label="High"
                     value={formatValue(stats.high)}
                     color={color}
+                    timestamp={formatPeakTimestamp(
+                        stats.highTimestamp
+                    )}
                 />
 
                 <StatItem
@@ -342,6 +402,9 @@ export default function SensorChart({
                     label="Low"
                     value={formatValue(stats.low)}
                     color={color}
+                    timestamp={formatPeakTimestamp(
+                        stats.lowTimestamp
+                    )}
                 />
 
             </View>
@@ -390,10 +453,12 @@ function StatItem({
     label,
     value,
     color,
+    timestamp,
 }: {
     label: string;
     value: string;
     color: string;
+    timestamp?: string;
 }) {
 
     return (
@@ -409,6 +474,12 @@ function StatItem({
             ]}>
                 {value}
             </Text>
+
+            {timestamp && (
+                <Text style={styles.statTimestamp}>
+                    {timestamp}
+                </Text>
+            )}
 
         </View>
     );
@@ -471,6 +542,12 @@ const styles = StyleSheet.create({
         textAlign: "center",
         color: "#64748B",
         paddingVertical: 60,
+    },
+
+    statTimestamp: {
+    fontSize: 11,
+    color: "#64748B",
+    textAlign: "center",
     },
 
 });

@@ -7,32 +7,47 @@ export type SensorReading = {
 export function generateMockReadings(): SensorReading[] {
 
     const readings: SensorReading[] = [];
-    const now = Date.now();
 
-    const hour = 60 * 60 * 1000;
+    const now = Math.floor(Date.now() / 60000) * 60000;
 
-    const totalHours = 365 * 24;
+    const minute = 60 * 1000;
+    const hour = 60 * minute;
+    const day = 24 * hour;
 
-    for (let i = totalHours - 1; i >= 0; i--) {
+    let elapsed = 0;
 
-        const timestamp = now - i * hour;
+    while (elapsed < 365 * day) {
+
+        const timestamp = now - elapsed;
+
+        const elapsedHours = elapsed / hour;
 
         const temperature =
-            35 + Math.sin(i / 5) * 1.2
-            + Math.random() * 0.6;
+            35 +
+            Math.sin(elapsedHours / 5) * 1.2 +
+            Math.random() * 0.6;
 
         const humidity =
-            60 + Math.sin(i / 5) * 12
-            + Math.random() * 5;
+            60 +
+            Math.sin(elapsedHours / 5) * 12 +
+            Math.random() * 5;
 
         readings.push({
             timestamp,
             temperature,
             humidity,
         });
+
+        if (elapsed < day) {
+            elapsed += minute;
+        } else if (elapsed < 7 * day) {
+            elapsed += 5 * minute;
+        } else {
+            elapsed += hour;
+        }
     }
 
-    return readings;
+    return readings.reverse();
 }
 
 export const mockReadings = generateMockReadings();
