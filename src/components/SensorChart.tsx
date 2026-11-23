@@ -1,16 +1,17 @@
 import { useState } from "react";
 
 import {
-    View,
-    Text,
+    ScrollView,
     StyleSheet,
+    Text,
     useWindowDimensions,
+    View,
 } from "react-native";
 
 import Svg, {
+    Circle,
     Line,
     Polyline,
-    Circle,
     Rect,
     Text as SvgText,
 } from "react-native-svg";
@@ -50,7 +51,15 @@ export default function SensorChart({
     const [selectedIndex, setSelectedIndex] =
         useState<number | null>(null);
 
-    const chartWidth = Math.max(220, screenWidth - 82);
+    const visibleWidth = Math.max(220, screenWidth - 82);
+
+    const pointSpacing = 20;
+
+    const chartWidth = Math.max(
+        visibleWidth,
+        (graphReadings.length - 1) * pointSpacing + 54
+    );
+
     const chartHeight = 220;
 
     const padding = {
@@ -223,7 +232,7 @@ export default function SensorChart({
         });
     }
 
-    const tickCount = Math.min(4, graphReadings.length);
+    const tickCount = Math.min(graphReadings.length, Math.max(4, Math.floor(plotWidth / 90)));
 
     const tickIndices = Array.from(
         { length: tickCount },
@@ -268,7 +277,12 @@ export default function SensorChart({
                         : stats.average
                 )}
             </Text>
-
+            <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={true}
+                style={{ width: visibleWidth }}
+                nestedScrollEnabled={true}
+            >
             <Svg
                 width={chartWidth}
                 height={chartHeight}
@@ -378,7 +392,12 @@ export default function SensorChart({
                 ))}
 
             </Svg>
-
+            </ScrollView>
+            {chartWidth > visibleWidth && (
+                <Text style={styles.scrollHint}>
+                    Swipe to explore readings
+                </Text>
+            )}
             {/* Summary statistics */}
 
             <View style={styles.statsContainer}>
@@ -513,7 +532,13 @@ const styles = StyleSheet.create({
         marginTop: 4,
         marginBottom: 16,
     },
-
+    scrollHint: {
+        fontSize: 11,
+        color: "#64748B",
+        textAlign: "center",
+        marginTop: 6,
+        marginBottom: 12,
+    },
     statsContainer: {
         flexDirection: "row",
         justifyContent: "space-between",
