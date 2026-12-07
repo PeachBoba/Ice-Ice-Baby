@@ -37,7 +37,17 @@
       "expo-image",
       "expo-status-bar",
       "expo-web-browser",
-      "expo-asset"
+      "expo-asset",
+      "expo-notifications",
+      "expo-sqlite",
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": true,
+          "modes": ["central"],
+          "bluetoothAlwaysPermission": "Allow Ice Ice Baby to connect to your wearable and monitor temperature and humidity."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

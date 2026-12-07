@@ -1,29 +1,33 @@
-import { useState, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import {
-    View,
-    Text,
     Pressable,
     ScrollView,
     StyleSheet,
+    Text,
+    View,
 } from "react-native";
 
-import { SafeAreaView } from
-    "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import SensorChart from
-    "../../components/SensorChart";
+import SensorChart from "../../components/SensorChart";
 
-import { mockReadings } from
-    "../../data/mockReadings";
+// import { mockReadings } from
+//     "../../data/mockReadings";
+import { useFocusEffect } from "expo-router";
 
 import {
-    filterReadings,
-    aggregateReadings,
-    type TimeRange,
-} from "../../data/readingUtils";
+    getReadingsInRange,
+    type StoredReading,
+} from "../../database/readingsDatabase";
+
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import {
+    aggregateReadings,
+    filterReadings,
+    type TimeRange,
+} from "../../data/readingUtils";
 
 const ranges: TimeRange[] = [
     "Hour",
@@ -37,11 +41,63 @@ export default function ActivityPage() {
 
     const [range, setRange] =
         useState<TimeRange>("Day");
+    const [readings, setReadings] = useState<StoredReading[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
-    const filteredReadings = useMemo(
-        () => filterReadings(mockReadings, range),
-        [range]
-    );
+    useFocusEffect(
+    useCallback(() => {
+        let active = true;
+
+        async function loadReadings() {
+            setLoading(true);
+            setError(null);
+
+            try {
+                const now = new Date();
+
+                // Start of the current calendar year
+                const startOfYear = new Date(
+                    now.getFullYear(),
+                    0,
+                    1
+                ).getTime();
+
+                const results = await getReadingsInRange(
+                    startOfYear,
+                    Date.now() + 1
+                );
+
+                if (active) {
+                    setReadings(results);
+                }
+            } catch (err) {
+                console.error(
+                    "Failed to load Activity readings:",
+                    err
+                );
+
+                if (active) {
+                    setError("Unable to load stored readings.");
+                }
+            } finally {
+                if (active) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        loadReadings();
+
+        return () => {
+            active = false;
+        };
+    }, [])
+);
+
+    const filteredReadings = useMemo(() => filterReadings(readings, range),
+    [readings, range]
+);
 
     const graphReadings = useMemo(
         () => aggregateReadings(
@@ -131,7 +187,11 @@ export default function ActivityPage() {
                 </Text>
 
                 <Text style={styles.mockLabel}>
-                    Simulated sensor data
+                    {loading
+                        ? "Loading stored readings..."
+                        : error
+                        ? error
+                        : `${filteredReadings.length} stored readings`}
                 </Text>
 
                 <SensorChart
@@ -153,7 +213,26 @@ export default function ActivityPage() {
                     range={range}
                     color="#64A991"
                 />
-
+                <Pressable
+                    style={{
+                        backgroundColor: "#E5EEF1",
+                        borderRadius: 12,
+                        padding: 16,
+                        marginBottom: 24,
+                        alignItems: "center",
+                    }}
+                    onPress={() => router.push("/readings")}
+                    >
+                    <Text
+                        style={{
+                        color: "#397A9B",
+                        fontSize: 15,
+                        fontWeight: "600",
+                        }}
+                    >
+                        View All Readings
+                    </Text>
+                    </Pressable>
             </ScrollView>
 
         </SafeAreaView>

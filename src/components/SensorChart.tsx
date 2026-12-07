@@ -123,24 +123,14 @@ export default function SensorChart({
         graphReadings[graphReadings.length - 1].timestamp;
 
     function getX(index: number) {
-        function selectNearestPoint(touchX: number) {
-            let closestIndex = 0;
-            let closestDistance = Infinity;
-
-            for (let i = 0; i < graphReadings.length; i++) {
-                const distance =
-                    Math.abs(getX(i) - touchX);
-                if (distance < closestDistance) {
-                    closestDistance = distance;
-                    closestIndex = i;
-                }
-            }
-
-            setSelectedIndex(closestIndex);
-        }
-
-        if (firstTime === lastTime) {
+        if (graphReadings.length === 1) {
             return padding.left + plotWidth / 2;
+         }
+        if (firstTime === lastTime) {
+            return (
+                padding.left +
+                (index / (graphReadings.length - 1)) * plotWidth
+            );
         }
         return (
             padding.left +
@@ -232,17 +222,29 @@ export default function SensorChart({
         });
     }
 
-    const tickCount = Math.min(graphReadings.length, Math.max(4, Math.floor(plotWidth / 90)));
+   const tickCount =
+    chartWidth <= visibleWidth
+        ? Math.min(2, graphReadings.length)
+        : Math.min(
+              graphReadings.length,
+              Math.max(2, Math.floor(plotWidth / 90))
+          );
 
-    const tickIndices = Array.from(
-        { length: tickCount },
-        (_, i) => tickCount === 1
-            ? 0
-            : Math.round(
-                i * (graphReadings.length - 1)
-                / (tickCount - 1)
-            )
-    );
+const tickIndices =
+    tickCount <= 1
+        ? [0]
+        : Array.from(
+              new Set(
+                  Array.from(
+                      { length: tickCount },
+                      (_, i) =>
+                          Math.round(
+                              (i * (graphReadings.length - 1)) /
+                              (tickCount - 1)
+                          )
+                  )
+              )
+          );
 
     return (
         <View style={styles.card}>
@@ -311,15 +313,16 @@ export default function SensorChart({
                 })}
 
                 {/* Graph line: mock data only */}
-
-                <Polyline
-                    points={points}
-                    fill="none"
-                    stroke={color}
-                    strokeWidth={2.5}
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                />
+                {graphReadings.length >= 2 && (
+                    <Polyline
+                        points={points}
+                        fill="none"
+                        stroke={color}
+                        strokeWidth={2.5}
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
+                    /> 
+                )}
 
                 {/* Selected point indicator */}
 

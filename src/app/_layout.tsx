@@ -1,7 +1,36 @@
 import { Stack } from "expo-router";
 import { SettingsProvider } from "../context/SettingsContext";
+import { useEffect } from "react";
+import { initializeDatabase } from "../database/readingsDatabase";
+import { saveReading } from "../database/readingsDatabase";
+import { getRecentReadings } from "../database/readingsDatabase";
+
 
 export default function RootLayout() {
+    // useEffect(() => {initializeDatabase().catch((error) => {
+    // console.error("Database initialization failed:", error);});}, []);
+    useEffect(() => {
+        async function testDatabase() {
+            try {
+            await initializeDatabase();
+
+            await saveReading(
+                Date.now(),
+                35.5,
+                62.0,
+                false
+            );
+
+            const readings = await getRecentReadings();
+
+            console.log("SQLite test readings:", readings);
+            } catch (error) {
+            console.error("SQLite test failed:", error);
+            }
+        }
+
+        testDatabase();
+    }, []);
     return (
         <SettingsProvider>
             <Stack screenOptions={{ headerShown: false }}>
@@ -12,21 +41,3 @@ export default function RootLayout() {
     );
 }
 
-// import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-// import * as SplashScreen from 'expo-splash-screen';
-// import { useColorScheme } from 'react-native';
-
-// import { AnimatedSplashOverlay } from '@/components/animated-icon';
-// import AppTabs from '@/components/app-tabs';
-
-// SplashScreen.preventAutoHideAsync();
-
-// export default function TabLayout() {
-//   const colorScheme = useColorScheme();
-//   return (
-//     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-//       <AnimatedSplashOverlay />
-//       <AppTabs />
-//     </ThemeProvider>
-//   );
-// }
