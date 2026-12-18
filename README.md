@@ -31,15 +31,14 @@ please look to the [Firmware Documentation](firmware/Ice_Ice_Baby_BLE/Ice_Ice_Ba
 
 ## 1. Development Environment
 The following software is required to develop and run the application:
-
 | Software | Purpose | Where to find it |
-| --- | --- |
-| Node.js | JavaScript runtime environment | 
-| npm | Installation and management of software dependencies |
-| Visual Studio Code | Source code development and editing |
-| Expo | React Native development and build framework |
-| Git | Version control and repository management |
-| Xcode | Native iOS application compilation and deployment |
+| --- | --- | --- |
+| Node.js | JavaScript runtime environment | [Node.js](https://nodejs.org/) |
+| npm | Installation and management of software dependencies | Included with Node.js |
+| Visual Studio Code | Source code development and editing | [VS Code](https://code.visualstudio.com/) |
+| Expo | React Native development and build framework | [Expo](https://expo.dev/) |
+| Git | Version control and repository management | [Git](https://git-scm.com/) |
+| Xcode | Native iOS application compilation and deployment | Mac App Store |
 
 The application was developed using TypeScript, React Native, and Expo.
 
