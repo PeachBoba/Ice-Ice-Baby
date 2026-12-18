@@ -40,7 +40,6 @@ to the [Application README](../../../README.md).
 | MAX30205 | Skin temperature measurement |
 | DHT11 | Relative humidity measurement |
 | USB-C cable | Microcontroller programming and testing |
-| Connecting wires | Electrical connections between components |
 
 ## 3. Development Environment
 
