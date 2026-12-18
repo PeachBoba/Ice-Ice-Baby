@@ -1,6 +1,19 @@
 
 # Ice Ice Baby – Microcontroller Firmware
 
+## Table of Contents
+
+1. [Overview](#1-overview)
+2. [Hardware Requirements](#2-hardware-requirements)
+3. [Development Environment](#3-development-environment)
+4. [Hardware Connections](#4-hardware-connections)
+5. [Sensor Data Acquisition](#5-sensor-data-acquisition)
+6. [Sensor Calibration](#6-sensor-calibration)
+7. [Threshold Detection](#7-threshold-detection)
+8. [Bluetooth Low Energy Communication](#8-bluetooth-low-energy-communication)
+9. [Uploading the Firmware](#9-uploading-the-firmware)
+10. [Current Limitations](#10-current-limitations)
+
 ## 1. Overview
 
 The Ice Ice Baby firmware was developed using the Arduino IDE
@@ -17,7 +30,7 @@ The microcontroller is responsible for:
 - Processing monitoring start and stop commands.
 
 For smartphone application development instructions, refer
-to the [Application README](../README.md).
+to the [Application README](../../../README.md).
 
 ## 2. Hardware Requirements
 
@@ -392,7 +405,5 @@ are not buffered for later transmission.
   are not stored for later transmission.
 - Sensor calibration coefficients are specific to the
   calibrated prototype.
-- The humidity baseline is established using a single
-  valid measurement following the calibration period.
 - Monitoring depends on the device remaining powered.
 
