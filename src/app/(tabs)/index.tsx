@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState } from "react";
+//import { useState } from "react";
+import { useBluetooth } from "@/context/BluetoothContext";
 import {
     Image,
     Pressable,
@@ -15,14 +16,28 @@ import TemperatureGauge from "../../components/TemperatureGauge";
 export default function HomePage() {
 
     // Temporary values for interface testing
-    const [isConnected, setIsConnected] = useState(true);
-    const [temperature, setTemperature] = useState(35.4);
-    const [humidity, setHumidity] = useState(62);
+    const {
+        connectionStatus,
+        latestReading,
+    } = useBluetooth();
+
+    const isConnected = connectionStatus === "connected";
+    const isReconnecting = connectionStatus === "reconnecting";
+    const isConnecting = connectionStatus === "connecting";
+    const temperature = latestReading?.temperature ?? null;
+    const humidity = latestReading?.humidity ?? null;
+    const temperatureValid =
+        temperature !== null && temperature !== -30;
+    const humidityValid =
+        humidity !== null && humidity !== -30;
+    const calibrationComplete =
+        latestReading?.calibrationComplete ?? false;
+    const alertStatus = latestReading?.alertStatus ?? 0;
 
     return (
         <SafeAreaView style={styles.container}>
 
-            {/* HEADER */}
+            {/*header*/}
             <View style={styles.header}>
                 <Text style={styles.appName}>
                     Ice Ice Baby
@@ -45,7 +60,7 @@ export default function HomePage() {
                 </Pressable>
             </View>
 
-            {/* CONNECTION STATUS */}
+            {/* connection status */}
             <View style={styles.statusContainer}>
                 <View
                     style={[
@@ -53,7 +68,9 @@ export default function HomePage() {
                         {
                             backgroundColor: isConnected
                                 ? "#57A989"
-                                : "#9CA3AF",
+                                : isReconnecting || isConnecting
+                                    ? "#D97706"
+                                    : "#9CA3AF",
                         },
                     ]}
                 />
@@ -61,21 +78,45 @@ export default function HomePage() {
                 <Text style={styles.statusText}>
                     {isConnected
                         ? "Device Connected"
-                        : "Disconnected"}
+                        : isReconnecting
+                            ? "Reconnecting..."
+                            : isConnecting
+                                ? "Connecting..."
+                                : "Disconnected"}
                 </Text>
             </View>
 
-            {/* MAIN CONTENT */}
+            {/* standard homepage */}
             <View style={styles.content}>
 
                 {isConnected ? (
 
-                    // CONNECTED MODE
+                    // connected mode
                     <View style={styles.connectedContent}>
 
-                        <TemperatureGauge
-                            temperature={temperature}
-                        />
+                        {temperature !== null && temperatureValid ? (
+                            <TemperatureGauge
+                                temperature={temperature}
+                            />
+                        ) : (
+                            <View style={styles.unavailableTemperature}>
+                                <Ionicons
+                                    name="thermometer-outline"
+                                    size={48}
+                                    color="#94A3B8"
+                                />
+
+                                <Text style={styles.unavailableValue}>
+                                    --
+                                </Text>
+
+                                <Text style={styles.secondaryText}>
+                                    {latestReading
+                                        ? "Temperature sensor unavailable"
+                                        : "Waiting for temperature reading"}
+                                </Text>
+                            </View>
+                        )}
 
                         <View style={styles.humidityContainer}>
                             <Ionicons
@@ -85,23 +126,86 @@ export default function HomePage() {
                             />
 
                             <Text style={styles.humidityValue}>
-                                {humidity}% RH
+                                {humidity !== null && humidityValid
+                                    ? `${humidity.toFixed(1)}% RH`
+                                    : "-- % RH"}
                             </Text>
                         </View>
 
                         <Text style={styles.secondaryText}>
-                            Relative Humidity
+                            {humidityValid
+                                ? "Relative Humidity"
+                                : latestReading
+                                    ? "Humidity sensor unavailable"
+                                    : "Waiting for humidity reading"}
                         </Text>
+                        {latestReading && !calibrationComplete && (
+                            <View style={styles.calibrationContainer}>
+                                <Ionicons
+                                    name="time-outline"
+                                    size={18}
+                                    color="#B45309"
+                                />
+
+                                <Text style={styles.calibrationText}>
+                                    Humidity calibration in progress
+                                </Text>
+                            </View>
+                        )}
+
+                        {latestReading && alertStatus !== 0 && (
+                            <View
+                                style={[
+                                    styles.alertContainer,
+                                    {
+                                        backgroundColor:
+                                            alertStatus === 2
+                                                ? "#FEE2E2"
+                                                : "#FEF3C7",
+                                    },
+                                ]}
+                            >
+                                <Ionicons
+                                    name="warning-outline"
+                                    size={22}
+                                    color={
+                                        alertStatus === 2
+                                            ? "#B91C1C"
+                                            : "#B45309"
+                                    }
+                                />
+
+                                <Text
+                                    style={[
+                                        styles.alertText,
+                                        {
+                                            color:
+                                                alertStatus === 2
+                                                    ? "#B91C1C"
+                                                    : "#B45309",
+                                        },
+                                    ]}
+                                >
+                                    {alertStatus === 2
+                                        ? "Elevated temperature and humidity"
+                                        : "Elevated humidity detected"}
+                                </Text>
+                            </View>
+                        )}
 
                         <Text style={styles.updateText}>
-                            Simulated reading
+                            {latestReading
+                                ? `Last received: ${new Date(
+                                    latestReading.timestamp
+                                ).toLocaleTimeString()}`
+                                : "Waiting for sensor readings..."}
                         </Text>
 
                     </View>
 
                 ) : (
 
-                    // DISCONNECTED MODE
+                    // disconnected mode
                     <View style={styles.disconnectedContent}>
 
                         <Image
@@ -111,14 +215,19 @@ export default function HomePage() {
                             style={styles.logo}
                             resizeMode="contain"
                         />
-
                         <Text style={styles.heading}>
-                            No Device Connected
+                            {isReconnecting
+                                ? "Reconnecting to Device"
+                                : isConnecting
+                                    ? "Connecting to Device"
+                                    : "No Device Connected"}
                         </Text>
-
                         <Text style={styles.description}>
-                            Connect your monitor to view
-                            live temperature and humidity readings.
+                            {isReconnecting
+                                ? "Connection lost. Attempting to restore the connection automatically."
+                                : isConnecting
+                                    ? "Establishing a connection to your wearable."
+                                    : "Connect your monitor to view live temperature and humidity readings."}
                         </Text>
 
                         <Pressable
@@ -135,7 +244,9 @@ export default function HomePage() {
                             />
 
                             <Text style={styles.buttonText}>
-                                Connect Device
+                                {isReconnecting || isConnecting
+                                    ? "View Devices"
+                                    : "Connect Device"}
                             </Text>
                         </Pressable>
 
@@ -265,102 +376,53 @@ const styles = StyleSheet.create({
         color: "#94A3B8",
         marginTop: 12,
     },
+    unavailableTemperature: {
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 8,
+        paddingVertical: 24,
+    },
+
+    unavailableValue: {
+        fontSize: 48,
+        fontWeight: "600",
+        color: "#94A3B8",
+    },
+
+    calibrationContainer: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: "#FFFBEB",
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderRadius: 10,
+        gap: 8,
+        marginTop: 12,
+    },
+
+    calibrationText: {
+        fontSize: 13,
+        color: "#B45309",
+        flexShrink: 1,
+    },
+
+    alertContainer: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        borderRadius: 10,
+        gap: 8,
+        marginTop: 12,
+        maxWidth: 300,
+    },
+
+    alertText: {
+        fontSize: 14,
+        fontWeight: "500",
+        flexShrink: 1,
+    },
+
 });
-// import * as Device from 'expo-device';
-// import { Platform, StyleSheet } from 'react-native';
-// import { SafeAreaView } from 'react-native-safe-area-context';
-
-// import { AnimatedIcon } from '@/components/animated-icon';
-// import { HintRow } from '@/components/hint-row';
-// import { ThemedText } from '@/components/themed-text';
-// import { ThemedView } from '@/components/themed-view';
-// import { WebBadge } from '@/components/web-badge';
-// import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-
-// function getDevMenuHint() {
-//   if (Platform.OS === 'web') {
-//     return <ThemedText type="small">use browser devtools</ThemedText>;
-//   }
-//   if (Device.isDevice) {
-//     return (
-//       <ThemedText type="small">
-//         shake device or press <ThemedText type="code">m</ThemedText> in terminal
-//       </ThemedText>
-//     );
-//   }
-//   const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-//   return (
-//     <ThemedText type="small">
-//       press <ThemedText type="code">{shortcut}</ThemedText>
-//     </ThemedText>
-//   );
-// }
-
-// export default function HomeScreen() {
-//   return (
-//     <ThemedView style={styles.container}>
-//       <SafeAreaView style={styles.safeArea}>
-//         <ThemedView style={styles.heroSection}>
-//           <AnimatedIcon />
-//           <ThemedText type="title" style={styles.title}>
-//             Welcome to&nbsp;Expo
-//           </ThemedText>
-//         </ThemedView>
-
-//         <ThemedText type="code" style={styles.code}>
-//           get started
-//         </ThemedText>
-
-//         <ThemedView type="backgroundElement" style={styles.stepContainer}>
-//           <HintRow
-//             title="Try editing"
-//             hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-//           />
-//           <HintRow title="Dev tools" hint={getDevMenuHint()} />
-//           <HintRow
-//             title="Fresh start"
-//             hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-//           />
-//         </ThemedView>
-
-//         {Platform.OS === 'web' && <WebBadge />}
-//       </SafeAreaView>
-//     </ThemedView>
-//   );
-// }
-
-// const styles = StyleSheet.create({
-//   container: {
-//     flex: 1,
-//     justifyContent: 'center',
-//     flexDirection: 'row',
-//   },
-//   safeArea: {
-//     flex: 1,
-//     paddingHorizontal: Spacing.four,
-//     alignItems: 'center',
-//     gap: Spacing.three,
-//     paddingBottom: BottomTabInset + Spacing.three,
-//     maxWidth: MaxContentWidth,
-//   },
-//   heroSection: {
-//     alignItems: 'center',
-//     justifyContent: 'center',
-//     flex: 1,
-//     paddingHorizontal: Spacing.four,
-//     gap: Spacing.four,
-//   },
-//   title: {
-//     textAlign: 'center',
-//   },
-//   code: {
-//     textTransform: 'uppercase',
-//   },
-//   stepContainer: {
-//     gap: Spacing.three,
-//     alignSelf: 'stretch',
-//     paddingHorizontal: Spacing.three,
-//     paddingVertical: Spacing.four,
-//     borderRadius: Spacing.four,
-//   },
-// });

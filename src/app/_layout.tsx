@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { BluetoothProvider } from "@/context/BluetoothContext";
 import { SettingsProvider } from "../context/SettingsContext";
 import { useEffect } from "react";
 import { initializeDatabase } from "../database/readingsDatabase";
@@ -14,16 +15,16 @@ export default function RootLayout() {
             try {
             await initializeDatabase();
 
-            await saveReading(
-                Date.now(),
-                35.5,
-                62.0,
-                false
-            );
+            // await saveReading(
+            //     Date.now(),
+            //     35.5,
+            //     62.0,
+            //     false
+            // );
 
-            const readings = await getRecentReadings();
+            // const readings = await getRecentReadings();
 
-            console.log("SQLite test readings:", readings);
+            //console.log("SQLite test readings:", readings);
             } catch (error) {
             console.error("SQLite test failed:", error);
             }
@@ -33,10 +34,12 @@ export default function RootLayout() {
     }, []);
     return (
         <SettingsProvider>
-            <Stack screenOptions={{ headerShown: false }}>
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="settings" />
-            </Stack>
+            <BluetoothProvider>
+                <Stack screenOptions={{ headerShown: false }}>
+                    <Stack.Screen name="(tabs)" />
+                    <Stack.Screen name="settings" />
+                </Stack>
+            </BluetoothProvider>
         </SettingsProvider>
     );
 }

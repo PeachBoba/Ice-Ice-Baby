@@ -1,7 +1,7 @@
 
+import { useBluetooth } from "@/context/BluetoothContext";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState } from "react";
 import {
     ActivityIndicator,
     Pressable,
@@ -10,13 +10,26 @@ import {
     Text,
     View,
 } from "react-native";
+import { State } from "react-native-ble-plx";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-type ConnectionStatus = "disconnected" | "connecting" | "connected";
 
 export default function DevicesPage() {
-    const [connectionStatus] = useState<ConnectionStatus>("disconnected");
-    const [isScanning] = useState(false);
+    const {
+        bluetoothState,
+        connectionStatus,
+        isScanning,
+        availableDevices,
+        connectedDevice,
+        startScan,
+        stopScan,
+        connectToDevice,
+        disconnectDevice,
+    } = useBluetooth();
+
+    const scanDisabled =
+    bluetoothState !== State.PoweredOn ||
+    connectionStatus !== "disconnected";
 
     return (
         <SafeAreaView
@@ -56,8 +69,10 @@ export default function DevicesPage() {
                                 {connectionStatus === "connected"
                                     ? "Connected"
                                     : connectionStatus === "connecting"
-                                    ? "Connecting"
-                                    : "Disconnected"}
+                                        ? "Connecting"
+                                        : connectionStatus === "reconnecting"
+                                            ? "Reconnecting"
+                                            : "Disconnected"}
                             </Text>
                         </View>
                     </View>
@@ -65,9 +80,32 @@ export default function DevicesPage() {
                     <Text style={styles.description}>
                         {connectionStatus === "connected"
                             ? "Your wearable is connected."
-                            : "Connect your Ice Ice Baby wearable to receive sensor readings."}
+                            : connectionStatus === "reconnecting"
+                                ? "Connection lost. Attempting to reconnect automatically."
+                                : connectionStatus === "connecting"
+                                    ? "Establishing connection to your wearable."
+                                    : "Connect your Ice Ice Baby wearable to receive sensor readings."}
                     </Text>
+
+                    {connectedDevice && (
+                        <Text style={styles.description}>
+                            Connected to: {connectedDevice.name || "IceIceBaby"}
+                        </Text>
+                    )}
                 </View>
+
+                {(connectionStatus === "connected" || connectionStatus === "reconnecting") && (
+                    <Pressable
+                        style={styles.disconnectButton}
+                        onPress={disconnectDevice}
+                    >
+                        <Text style={styles.disconnectButtonText}>
+                            {connectionStatus === "reconnecting"
+                                ? "Cancel Reconnection"
+                                : "Disconnect Device"}
+                        </Text>
+                    </Pressable>
+                )}
 
                 {/* Available Devices */}
                 <View style={styles.sectionHeader}>
@@ -75,52 +113,87 @@ export default function DevicesPage() {
                         Available Devices
                     </Text>
                     <Text style={styles.deviceCount}>
-                        0 found
+                        {availableDevices.length} found
                     </Text>
                 </View>
 
                 {/* Empty Device List */}
-                <View style={styles.emptyCard}>
-                    {isScanning ? (
-                        <ActivityIndicator
-                            size="large"
-                            color="#397A9B"
-                        />
-                    ) : (
-                        <Ionicons
-                            name="bluetooth-outline"
-                            size={44}
-                            color="#8CA9B6"
-                        />
-                    )}
+                {availableDevices.length === 0 ? (
+                    <View style={styles.emptyCard}>
+                        {isScanning ? (
+                            <ActivityIndicator size="large" color="#397A9B" />
+                        ) : (
+                            <Ionicons
+                                name="bluetooth-outline"
+                                size={44}
+                                color="#8CA9B6"
+                            />
+                        )}
 
-                    <Text style={styles.emptyTitle}>
-                        {isScanning
-                            ? "Searching for devices..."
-                            : "No devices found"}
-                    </Text>
+                        <Text style={styles.emptyTitle}>
+                            {isScanning
+                                ? "Searching for devices..."
+                                : "No devices found"}
+                        </Text>
 
-                    <Text style={styles.emptyDescription}>
-                        Make sure your wearable is powered on
-                        and nearby.
-                    </Text>
-                </View>
+                        <Text style={styles.emptyDescription}>
+                            Make sure your wearable is powered on and nearby.
+                        </Text>
+                    </View>
+                ) : (
+                    availableDevices.map((device) => (
+                        <Pressable
+                            key={device.id}
+                            style={styles.deviceCard}
+                            onPress={() => connectToDevice(device)}
+                            disabled={connectionStatus !== "disconnected"}>
+                            <View style={styles.deviceIcon}>
+                                <Ionicons
+                                    name="bluetooth-outline"
+                                    size={26}
+                                    color="#397A9B"
+                                />
+                            </View>
+
+                            <View style={styles.deviceInfo}>
+                                <Text style={styles.deviceName}>
+                                    {device.name || device.localName || "Ice Ice Baby"}
+                                </Text>
+
+                                <Text style={styles.deviceDescription}>
+                                    Signal strength: {device.rssi ?? "Unknown"} dBm
+                                </Text>
+                            </View>
+
+                            <Ionicons
+                                name="chevron-forward"
+                                size={20}
+                                color="#8CA9B6"
+                            />
+                        </Pressable>
+                    ))
+                )}
 
                 {/* Scan Button */}
                 <Pressable
-                    style={styles.scanButton}
-                    disabled={isScanning}
+                    style={[
+                        styles.scanButton,
+                        scanDisabled && {
+                            opacity: 0.5,
+                        },
+                    ]}
+                    onPress={isScanning ? stopScan : startScan}
+                    disabled={scanDisabled}
                     accessibilityRole="button"
                 >
                     <Ionicons
-                        name="search-outline"
+                        name={isScanning ? "stop-circle-outline" : "search-outline"}
                         size={20}
                         color="#FFFFFF"
                     />
+
                     <Text style={styles.scanButtonText}>
-                        {isScanning
-                            ? "Scanning..."
-                            : "Scan for Devices"}
+                        {isScanning ? "Stop Scanning" : "Scan for Devices"}
                     </Text>
                 </Pressable>
 
@@ -219,6 +292,42 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         marginBottom: 18,
     },
+    deviceCard: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#FFFFFF",
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: "#E5EEF1",
+        padding: 16,
+        marginBottom: 12,
+        gap: 12,
+    },
+
+    deviceIcon: {
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        backgroundColor: "#EAF4F8",
+        justifyContent: "center",
+        alignItems: "center",
+    },
+
+    deviceInfo: {
+        flex: 1,
+    },
+
+    deviceName: {
+        fontSize: 16,
+        fontWeight: "600",
+        color: "#263A40",
+    },
+
+    deviceDescription: {
+        fontSize: 13,
+        color: "#64748B",
+        marginTop: 4,
+    },
     emptyTitle: {
         fontSize: 16,
         fontWeight: "600",
@@ -252,5 +361,18 @@ const styles = StyleSheet.create({
         color: "#64748B",
         textAlign: "center",
         marginTop: 16,
+    },
+    disconnectButton: {
+        backgroundColor: "#FEE2E2",
+        borderRadius: 12,
+        padding: 14,
+        alignItems: "center",
+        marginBottom: 16,
+    },
+
+    disconnectButtonText: {
+        color: "#B91C1C",
+        fontSize: 15,
+        fontWeight: "600",
     },
 });

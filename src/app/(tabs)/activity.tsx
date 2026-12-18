@@ -46,65 +46,87 @@ export default function ActivityPage() {
     const [error, setError] = useState<string | null>(null);
 
     useFocusEffect(
-    useCallback(() => {
-        let active = true;
+        useCallback(() => {
+            let active = true;
 
-        async function loadReadings() {
-            setLoading(true);
-            setError(null);
+            async function loadReadings() {
+                setLoading(true);
+                setError(null);
 
-            try {
-                const now = new Date();
+                try {
+                    const now = new Date();
 
-                // Start of the current calendar year
-                const startOfYear = new Date(
-                    now.getFullYear(),
-                    0,
-                    1
-                ).getTime();
+                    // Start of the current calendar year
+                    const startOfYear = new Date(
+                        now.getFullYear(),
+                        0,
+                        1
+                    ).getTime();
 
-                const results = await getReadingsInRange(
-                    startOfYear,
-                    Date.now() + 1
-                );
+                    const results = await getReadingsInRange(
+                        startOfYear,
+                        Date.now() + 1
+                    );
 
-                if (active) {
-                    setReadings(results);
-                }
-            } catch (err) {
-                console.error(
-                    "Failed to load Activity readings:",
-                    err
-                );
+                    if (active) {
+                        setReadings(results);
+                    }
+                } catch (err) {
+                    console.error(
+                        "Failed to load Activity readings:",
+                        err
+                    );
 
-                if (active) {
-                    setError("Unable to load stored readings.");
-                }
-            } finally {
-                if (active) {
-                    setLoading(false);
+                    if (active) {
+                        setError("Unable to load stored readings.");
+                    }
+                } finally {
+                    if (active) {
+                        setLoading(false);
+                    }
                 }
             }
-        }
 
-        loadReadings();
+            loadReadings();
 
-        return () => {
-            active = false;
-        };
-    }, [])
-);
+            return () => {
+                active = false;
+            };
+        }, [])
+    );
 
     const filteredReadings = useMemo(() => filterReadings(readings, range),
-    [readings, range]
-);
+        [readings, range]
+    );
 
-    const graphReadings = useMemo(
+    const temperatureReadings = useMemo(
+        () => filteredReadings.filter(
+            r => r.temperature !== -30
+        ),
+        [filteredReadings]
+    );
+
+    const humidityReadings = useMemo(
+        () => filteredReadings.filter(
+            r => r.humidity !== -30
+        ),
+        [filteredReadings]
+    );
+
+    const temperatureGraphReadings = useMemo(
         () => aggregateReadings(
-            filteredReadings,
+            temperatureReadings,
             range
         ),
-        [filteredReadings, range]
+        [temperatureReadings, range]
+    );
+
+    const humidityGraphReadings = useMemo(
+        () => aggregateReadings(
+            humidityReadings,
+            range
+        ),
+        [humidityReadings, range]
     );
 
     const periodLabels = {
@@ -127,7 +149,7 @@ export default function ActivityPage() {
                 <Text style={styles.title}>
                     Activity
                 </Text>
-                 <Pressable
+                <Pressable
                     style={styles.settingsButton}
                     onPress={() => router.push("/settings")}
                     accessibilityLabel="Settings"
@@ -157,14 +179,14 @@ export default function ActivityPage() {
                         style={[
                             styles.rangeButton,
                             range === item &&
-                                styles.selectedRange,
+                            styles.selectedRange,
                         ]}
                     >
 
                         <Text style={[
                             styles.rangeText,
                             range === item &&
-                                styles.selectedRangeText,
+                            styles.selectedRangeText,
                         ]}>
                             {item}
                         </Text>
@@ -190,16 +212,16 @@ export default function ActivityPage() {
                     {loading
                         ? "Loading stored readings..."
                         : error
-                        ? error
-                        : `${filteredReadings.length} stored readings`}
+                            ? error
+                            : `${filteredReadings.length} stored readings`}
                 </Text>
 
                 <SensorChart
                     key={`temperature-${range}`}
                     title="Skin Temperature"
                     metric="temperature"
-                    readings={filteredReadings}
-                    graphReadings={graphReadings}
+                    readings={temperatureReadings}
+                    graphReadings={temperatureGraphReadings}
                     range={range}
                     color="#397A9B"
                 />
@@ -208,8 +230,8 @@ export default function ActivityPage() {
                     key={`humidity-${range}`}
                     title="Relative Humidity"
                     metric="humidity"
-                    readings={filteredReadings}
-                    graphReadings={graphReadings}
+                    readings={humidityReadings}
+                    graphReadings={humidityGraphReadings}
                     range={range}
                     color="#64A991"
                 />
@@ -222,17 +244,17 @@ export default function ActivityPage() {
                         alignItems: "center",
                     }}
                     onPress={() => router.push("/readings")}
-                    >
+                >
                     <Text
                         style={{
-                        color: "#397A9B",
-                        fontSize: 15,
-                        fontWeight: "600",
+                            color: "#397A9B",
+                            fontSize: 15,
+                            fontWeight: "600",
                         }}
                     >
                         View All Readings
                     </Text>
-                    </Pressable>
+                </Pressable>
             </ScrollView>
 
         </SafeAreaView>
@@ -246,19 +268,19 @@ const styles = StyleSheet.create({
     },
 
     header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 20,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        paddingHorizontal: 24,
+        paddingTop: 16,
+        paddingBottom: 20,
     },
 
     settingsButton: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
+        width: 44,
+        height: 44,
+        alignItems: "center",
+        justifyContent: "center",
     },
 
     title: {

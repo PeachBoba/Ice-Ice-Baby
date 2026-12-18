@@ -32,75 +32,87 @@ export default function ReadingHistory() {
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [range, setRange] = useState<HistoryRange>("Today");
-  
-    const startTimestamp = useMemo(() => {
+
+  const startTimestamp = useMemo(() => {
     const now = new Date();
 
     if (range === "All") return null;
 
     if (range === "Today") {
-        now.setHours(0, 0, 0, 0);
+      now.setHours(0, 0, 0, 0);
     } else if (range === "Week") {
-        now.setDate(now.getDate() - 7);
+      now.setDate(now.getDate() - 7);
     } else if (range === "Month") {
-        now.setMonth(now.getMonth() - 1);
+      now.setMonth(now.getMonth() - 1);
     }
 
     return now.getTime();
-    }, [range]);
+  }, [range]);
 
-    const loadReadings = useCallback(async () => {
+  const loadReadings = useCallback(async () => {
     try {
-        setLoading(true);
+      setLoading(true);
 
-        const results = await getHistoryReadings(
+      const results = await getHistoryReadings(
         startTimestamp,
         PAGE_SIZE,
         0
-        );
+      );
 
-        setReadings(results);
-        setHasMore(results.length === PAGE_SIZE);
+      setReadings(results);
+      setHasMore(results.length === PAGE_SIZE);
     } catch (error) {
-        console.error("Failed to load readings:", error);
+      console.error("Failed to load readings:", error);
     } finally {
-        setLoading(false);
+      setLoading(false);
     }
-    }, [startTimestamp]);
+  }, [startTimestamp]);
 
-    useFocusEffect(
+  useFocusEffect(
     useCallback(() => {
-        loadReadings();
+      loadReadings();
     }, [loadReadings])
-    );
+  );
 
-    const loadMore = async () => {
+  const loadMore = async () => {
     if (loading || !hasMore) return;
 
     try {
-        setLoading(true);
+      setLoading(true);
 
-        const results = await getHistoryReadings(
+      const results = await getHistoryReadings(
         startTimestamp,
         PAGE_SIZE,
         readings.length
+      );
+
+      setReadings((current) => {
+        const existingIds = new Set(
+          current.map((reading) => reading.id)
         );
 
-        setReadings((current) => [...current, ...results]);
-        setHasMore(results.length === PAGE_SIZE);
+        const newReadings = results.filter(
+          (reading) => !existingIds.has(reading.id)
+        );
+
+        return [...current, ...newReadings];
+      });
+      setHasMore(results.length === PAGE_SIZE);
     } catch (error) {
-        console.error("Failed to load more readings:", error);
+      console.error("Failed to load more readings:", error);
     } finally {
-        setLoading(false);
+      setLoading(false);
     }
-};
+  };
 
   const formatTemperature = (celsius: number) => {
+    if (celsius === -30) {
+      return "--";
+    }
     const value =
       temperatureUnit === "F"
         ? (celsius * 9) / 5 + 32
         : celsius;
-
     return value.toFixed(1);
   };
 
@@ -119,14 +131,14 @@ export default function ReadingHistory() {
       minute: "2-digit",
     });
   };
-    const changeRange = (nextRange: HistoryRange) => {
-        setRange(nextRange);
-    };
+  const changeRange = (nextRange: HistoryRange) => {
+    setRange(nextRange);
+  };
 
-//   const changeRange = (nextRange: HistoryRange) => {
-//     setRange(nextRange);
-//     setVisibleCount(PAGE_SIZE);
-//   };
+  //   const changeRange = (nextRange: HistoryRange) => {
+  //     setRange(nextRange);
+  //     setVisibleCount(PAGE_SIZE);
+  //   };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -179,49 +191,75 @@ export default function ReadingHistory() {
         </Text>
       </View>
 
-        <FlatList
+      <FlatList
         data={readings}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
-            <View style={styles.row}>
+          <View style={styles.row}>
             <View style={styles.dateColumn}>
+              <View style={styles.dateWithAlert}>
                 <Text style={styles.dateText}>
-                {formatDate(item.timestamp)}
+                  {formatDate(item.timestamp)}
                 </Text>
-                <Text style={styles.timeText}>
+
+                {item.alertStatus > 0 && (
+                  <Ionicons
+                    name="warning-outline"
+                    size={15}
+                    color={
+                      item.alertStatus === 2
+                        ? "#B91C1C"
+                        : "#D97706"
+                    }
+                    accessibilityLabel={
+                      item.alertStatus === 2
+                        ? "Elevated temperature and humidity"
+                        : "Elevated humidity"
+                    }
+                  />
+                )}
+              </View>
+              <Text style={styles.timeText}>
                 {formatTime(item.timestamp)}
+              </Text>
+              {item.calibrationComplete === 0 && (
+                <Text style={styles.calibrationText}>
+                  Calibrating
                 </Text>
+              )}
             </View>
 
             <Text style={[styles.value, styles.valueColumn]}>
-                {formatTemperature(item.temperature)}
+              {formatTemperature(item.temperature)}
             </Text>
 
             <Text style={[styles.value, styles.valueColumn]}>
-                {item.humidity.toFixed(1)}
+              {item.humidity === -30
+                ? "--"
+                : item.humidity.toFixed(1)}
             </Text>
-            </View>
+          </View>
         )}
         ListEmptyComponent={
-            <Text style={styles.empty}>
+          <Text style={styles.empty}>
             {loading ? "Loading readings..." : "No stored readings yet."}
-            </Text>
+          </Text>
         }
         ListFooterComponent={
-            hasMore ? (
+          hasMore ? (
             <Pressable
-                style={styles.loadMoreButton}
-                onPress={loadMore}
-                disabled={loading}
+              style={styles.loadMoreButton}
+              onPress={loadMore}
+              disabled={loading}
             >
-                <Text style={styles.loadMoreText}>
+              <Text style={styles.loadMoreText}>
                 {loading ? "Loading..." : "Load More"}
-                </Text>
+              </Text>
             </Pressable>
-            ) : undefined
+          ) : undefined
         }
-        />
+      />
     </SafeAreaView>
   );
 }
@@ -335,5 +373,15 @@ const styles = StyleSheet.create({
     textAlign: "center",
     color: "#64748B",
     padding: 30,
+  },
+  dateWithAlert: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  calibrationText: {
+    fontSize: 10,
+    color: "#B45309",
+    marginTop: 3,
   },
 });
