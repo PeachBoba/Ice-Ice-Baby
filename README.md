@@ -13,20 +13,21 @@ The application has four primary functions:
 - Alert parents during disconnection or a threshold being surpassed.
 
 For microcontroller programming and hardware assembly instructions, 
-please look to the [Firmware Documentation](firmware/README.md).
+please look to the [Firmware Documentation](firmware/Ice_Ice_Baby_BLE/Ice_Ice_Baby_BLE/README.md).
 
 ## Table of Contents
 
-- [Project Overview](#project-overview)
-- [Development Environment](#development-environment)
-- [Application Setup](#application-setup)
-- [Repository Structure](#repository-structure)
-- [User Interface](#user-interface)
-- [Custom Components](#custom-components)
-- [Bluetooth Communication](#bluetooth-communication)
-- [Database](#database)
-- [Notifications](#notifications)
-- [Testing](#testing)
+- [Project Overview](#ice-ice-baby)
+- [1. Development Environment](#1-development-environment)
+- [2. Application Setup](#2-application-setup)
+- [3. Repository Structure](#3-repo-structure)
+- [4. User Interface Development](#4-user-interface)
+- [5. Custom Components](#5-custom-components)
+- [6. Bluetooth Communication](#6-bluetooth-communication)
+- [7. SQLite Database](#7-sqlite-database)
+- [8. Notifications](#8-notifications)
+- [9. Building and Running the Application](#9-building-and-running-the-application)
+- [10. Current Limitations](#10-current-limitations)
 
 ## 1. Development Environment
 The following software is required to develop and run the application:
